@@ -1,5 +1,6 @@
 // UC-04 Drop Courses — DFD Process 3.0 (update D3)
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
 import { canDrop } from '../../lib/rules.js'
@@ -15,13 +16,17 @@ export default function MyCourses() {
   const [confirming, setConfirming] = useState(null) // the enrollment waiting for confirmation
   const [notice, setNotice] = useState(null)
   const [busy, setBusy] = useState(false)
+  // a ref changes immediately (state only after re-render): blocks double clicks / double submits
+  const busyRef = useRef(false)
 
   const thisSemester = enrollments.filter((e) => e.sections && e.sections.semester === semester)
   const enrolled = thisSemester.filter((e) => e.status === 'enrolled')
   const dropped = thisSemester.filter((e) => e.status === 'dropped')
 
   async function handleDrop() {
+    if (busyRef.current) return
     const enrollment = confirming
+    busyRef.current = true
     setBusy(true)
     setNotice(null)
     try {
@@ -33,6 +38,7 @@ export default function MyCourses() {
       setNotice({ type: 'error', text: err.message })
     } finally {
       setConfirming(null)
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -48,85 +54,109 @@ export default function MyCourses() {
 
   return (
     <div>
-      <h1>My Courses</h1>
-      <p className="page-desc">Sections you are registered in for {semester}. You can drop a section until the drop deadline.</p>
+      <div className="page-header">
+        <h1>My Courses</h1>
+        <p>Sections you are registered in for {semester}. You can drop a section until the drop deadline.</p>
+      </div>
 
       {notice && <Notice type={notice.type}>{notice.text}</Notice>}
-      <p className={drop.ok ? '' : 'error-text'}>{deadlineText}</p>
 
-      {enrolled.length === 0 ? (
-        <p className="muted">You are not registered in any section this semester.</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Section</th>
-                <th>Course</th>
-                <th className="num">Credit hours</th>
-                <th>Instructor</th>
-                <th>Days</th>
-                <th>Time</th>
-                <th>Room</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {enrolled.map((e) => (
-                <tr key={e.id}>
-                  <td className="nowrap">{e.section_id}</td>
-                  <td>{e.sections.courses.title}</td>
-                  <td className="num">{e.sections.courses.credit_hours}</td>
-                  <td>{e.sections.instructor}</td>
-                  <td>{formatDays(e.sections.days)}</td>
-                  <td className="nowrap">{formatTimeRange(e.sections.start_time, e.sections.end_time)}</td>
-                  <td>{e.sections.room}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-small btn-danger"
-                      disabled={!drop.ok || busy}
-                      title={drop.ok ? '' : 'Drop deadline has passed'}
-                      onClick={() => setConfirming(e)}
-                    >
-                      Drop
-                    </button>
-                  </td>
+      <section className="card">
+        <div className="card-head">
+          <h2>Registered sections</h2>
+          <span className={`badge ${drop.ok ? 'badge-grey' : 'badge-red'}`}>{deadlineText}</span>
+        </div>
+
+        {enrolled.length === 0 ? (
+          <div className="empty">
+            <p>You are not registered in any course yet.</p>
+            <Link to="/student/browse" className="btn btn-secondary">
+              Browse courses
+            </Link>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table table-stack">
+              <thead>
+                <tr>
+                  <th>Section</th>
+                  <th>Course</th>
+                  <th className="num">Hours</th>
+                  <th>Instructor</th>
+                  <th>Days</th>
+                  <th>Time</th>
+                  <th>Room</th>
+                  <th className="actions-col"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {enrolled.map((e) => (
+                  <tr key={e.id}>
+                    <td data-label="Section" className="nowrap">
+                      <strong>{e.section_id}</strong>
+                    </td>
+                    <td data-label="Course">{e.sections.courses.title}</td>
+                    <td data-label="Credit hours" className="num">
+                      {e.sections.courses.credit_hours}
+                    </td>
+                    <td data-label="Instructor">{e.sections.instructor}</td>
+                    <td data-label="Days">{formatDays(e.sections.days)}</td>
+                    <td data-label="Time" className="nowrap">
+                      {formatTimeRange(e.sections.start_time, e.sections.end_time)}
+                    </td>
+                    <td data-label="Room">{e.sections.room}</td>
+                    <td data-label="" className="actions-cell">
+                      <button
+                        type="button"
+                        className="btn btn-small btn-danger"
+                        disabled={!drop.ok || busy}
+                        onClick={() => setConfirming(e)}
+                      >
+                        Drop
+                      </button>
+                      {!drop.ok && <div className="hint">Drop deadline has passed</div>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-      {/* Inline confirmation panel (instead of window.confirm) */}
-      {confirming && (
-        <div className="confirm-box">
-          <p>
-            Drop <strong>{confirming.section_id}</strong> — {confirming.sections.courses.title}? Your seat will be given
-            up.
-          </p>
-          <button type="button" className="btn btn-danger" onClick={handleDrop} disabled={busy}>
-            {busy ? 'Dropping…' : 'Yes, drop this section'}
-          </button>{' '}
-          <button type="button" className="btn btn-secondary" onClick={() => setConfirming(null)} disabled={busy}>
-            Cancel
-          </button>
-        </div>
-      )}
+        {/* Inline confirmation panel (instead of window.confirm) */}
+        {confirming && (
+          <div className="confirm-box">
+            <p>
+              Drop <strong>{confirming.section_id}</strong> — {confirming.sections.courses.title}? Your seat will be given
+              up.
+            </p>
+            <div className="button-row">
+              <button type="button" className="btn btn-danger-solid" onClick={handleDrop} disabled={busy}>
+                {busy ? 'Dropping…' : 'Yes, drop this section'}
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setConfirming(null)} disabled={busy}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
 
-      <h2>Dropped this semester</h2>
-      {dropped.length === 0 ? (
-        <p className="muted">None.</p>
-      ) : (
-        <ul className="dropped-list">
-          {dropped.map((e) => (
-            <li key={e.id}>
-              {e.section_id} — {e.sections.courses.title} (dropped {formatDateTime(e.dropped_at)})
-            </li>
-          ))}
-        </ul>
-      )}
+      <section className="card">
+        <h2>Dropped this semester</h2>
+        {dropped.length === 0 ? (
+          <p className="empty-inline">None.</p>
+        ) : (
+          <ul className="dropped-list">
+            {dropped.map((e) => (
+              <li key={e.id}>
+                {e.section_id} — {e.sections.courses.title}{' '}
+                <span className="muted small">(dropped {formatDateTime(e.dropped_at)})</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   )
 }

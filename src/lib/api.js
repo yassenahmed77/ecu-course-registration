@@ -3,9 +3,22 @@
 // show the message in a Notice.
 import { supabase } from './supabase.js'
 
+// Turn a database / network error into a sentence a student can understand
+export function friendlyError(message = '') {
+  const full = message.match(/Section (.+) is full/)
+  if (full) return `Section ${full[1]} became complete (no seats left) while you were registering. Nothing was registered.`
+  if (message.includes('one_active_enrollment_per_section')) return 'You are already enrolled in one of these sections.'
+  if (message.includes('Failed to fetch') || message.includes('NetworkError')) {
+    return 'Cannot reach the server. Check your internet connection and try again.'
+  }
+  if (message.toLowerCase().includes('jwt')) return 'Your session has expired. Please sign in again.'
+  if (message.includes('row-level security')) return 'You are not allowed to make this change.'
+  return message || 'Something went wrong. Please try again.'
+}
+
 // Throw the Supabase error (if any), otherwise return the data
 function check({ data, error }) {
-  if (error) throw new Error(error.message)
+  if (error) throw new Error(friendlyError(error.message))
   return data
 }
 

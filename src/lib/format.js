@@ -72,3 +72,39 @@ export function daysBetween(a, b) {
   }
   return Math.round((toUtc(b) - toUtc(a)) / 86400000)
 }
+
+// Search text: lower case, no spaces, no dashes.
+// "CSC 2201", "csc2201" and "csc-2201" all become "csc2201".
+export function normalizeSearch(text) {
+  return String(text || '').toLowerCase().replace(/[\s-]+/g, '')
+}
+
+// true if the course code OR title contains the search text
+export function courseMatches(course, search) {
+  const q = normalizeSearch(search)
+  if (!q) return true
+  return normalizeSearch(course.code).includes(q) || normalizeSearch(course.title).includes(q)
+}
+
+// 2 -> "Level 2 (Second year)"
+const YEARS = ['First', 'Second', 'Third', 'Fourth', 'Fifth']
+export function formatLevel(level) {
+  if (!level) return ''
+  const year = YEARS[level - 1]
+  return year ? `Level ${level} (${year} year)` : `Level ${level}`
+}
+
+// "Youssef Hassan" -> "YH"
+export function initials(name) {
+  return String(name || '?')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('')
+}
+
+// "CSC 2201-01" -> "01"
+export function sectionNumber(id) {
+  return String(id).split('-').pop()
+}

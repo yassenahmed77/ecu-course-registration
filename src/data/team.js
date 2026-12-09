@@ -8,13 +8,14 @@ export const PROJECT = {
   teachingAssistant: 'Retaj Abdelrhman Qasem',
 }
 
+// email = the member's demo login (password 123456). Raghad is the staff account.
 export const TEAM = [
-  { name: 'Raghad Amer', id: '692501047', role: 'Project Manager', responsibilities: 'Schedule, budget, milestones and risk monitoring' },
-  { name: 'Safaa Mohamed', id: '692500563', role: 'Functional Lead', responsibilities: 'Confirming academic rules and stakeholder needs' },
-  { name: 'Mohamed Said', id: '692500724', role: 'Systems Analyst', responsibilities: 'Requirements, use cases and DFDs' },
-  { name: 'Youssef Hassan', id: '692501281', role: 'Technical Lead', responsibilities: 'Architecture, database, security and integration' },
-  { name: 'Omar Mohamed', id: '692501283', role: 'Developer / Tester', responsibilities: 'Prototype, validation tests and documentation' },
-  { name: 'Zakaria Ahmed', id: '692500821', role: 'Programmer / Tester', responsibilities: 'Registration rules, concurrency and acceptance tests' },
+  { name: 'Raghad Amer', email: 'raghad@ecu.edu.eg', id: '692501047', role: 'Project Manager', responsibilities: 'Schedule, budget, milestones and risk monitoring' },
+  { name: 'Safaa Mohamed', email: 'safaa@ecu.edu.eg', id: '692500563', role: 'Functional Lead', responsibilities: 'Confirming academic rules and stakeholder needs' },
+  { name: 'Mohamed Said', email: 'mohamed@ecu.edu.eg', id: '692500724', role: 'Systems Analyst', responsibilities: 'Requirements, use cases and DFDs' },
+  { name: 'Youssef Hassan', email: 'youssef@ecu.edu.eg', id: '692501281', role: 'Technical Lead', responsibilities: 'Architecture, database, security and integration' },
+  { name: 'Omar Mohamed', email: 'omar@ecu.edu.eg', id: '692501283', role: 'Developer / Tester', responsibilities: 'Prototype, validation tests and documentation' },
+  { name: 'Zakaria Ahmed', email: 'zakaria@ecu.edu.eg', id: '692500821', role: 'Programmer / Tester', responsibilities: 'Registration rules, concurrency and acceptance tests' },
 ]
 
 // "Project at a glance" — [label, value]

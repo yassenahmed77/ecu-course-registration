@@ -29,16 +29,31 @@ Use only the **anon / publishable** key. Never put the `service_role` key in the
 3. Add two Environment Variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
 4. Deploy. `vercel.json` sends every path to `index.html`, so refreshing any page works.
 
-## Demo accounts (password: `demo1234`)
+## Demo accounts (password: `123456`)
 
-| Email | Role |
-|---|---|
-| ahmed@ecu.edu.eg | Student (Level 2, already registered in 6 credit hours) |
-| mariam@ecu.edu.eg | Student (Level 1, no completed courses) |
-| omar@ecu.edu.eg | Student (Level 3) |
-| affairs@ecu.edu.eg | Student Affairs staff |
+The demo accounts are the project team.
+
+| Email | Name | Role |
+|---|---|---|
+| raghad@ecu.edu.eg | Raghad Amer | Student Affairs (staff) |
+| youssef@ecu.edu.eg | Youssef Hassan | Student, Level 2 — already in CSC 2201-01 and MTH 1201-02 (6 credit hours) |
+| safaa@ecu.edu.eg | Safaa Mohamed | Student, Level 1 — no passed courses |
+| omar@ecu.edu.eg | Omar Mohamed | Student, Level 3 — 21-hour limit |
+| mohamed@ecu.edu.eg | Mohamed Said | Student, Level 2 — no registrations |
+| zakaria@ecu.edu.eg | Zakaria Ahmed | Student, Level 1 |
 
 To reset the demo data, run `supabase/2_seed.sql` and then `supabase/3_demo_users.sql` again.
+
+## Demo steps (in this order)
+
+1. **Safaa** → Browse Courses → adds **CSC 2201-01 Data Structures** → Register → Check and register → *Prerequisites: Failed — CSC 2201 needs CSC 1200*. Nothing is saved.
+2. **Safaa** → Browse Courses → **MTH 1201-01** shows **Complete** (30 / 30) and its Add button is disabled.
+3. **Youssef** → adds **CSC 2301-02** and **INF 2101-01** → Check and register → *Timetable conflicts: Failed — INF 2101-01 clashes with CSC 2301-02*. On Browse he clicks **Replace** on **INF 2101-02** ("Replace INF 2101-01 with INF 2101-02?") → Check and register → all checks pass → registered. His timetable and the seat counts update.
+4. **Youssef** → My Courses → drops a course → the seat count goes down by one.
+5. **Raghad** → Registration Period → sets the demo date to **20 Jan 2027** → students now see *Registration: Closed* and Check and register fails at step 3.1.
+6. **Raghad** → Reports (bars, CSV export) and Audit Log (every step above).
+
+Section labels on Browse: **Available**, **Complete** (no seats left — taken ≥ capacity), **Missing prerequisite**, **Enrolled**, **In cart**, **Passed** (course already passed). A student can hold only one section per course.
 
 ## Traceability to the analysis
 

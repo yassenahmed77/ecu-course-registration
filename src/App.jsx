@@ -1,16 +1,18 @@
 // App: page routes, the auth guard (who may open which page) and the state
 // shared by all pages: logged-in profile, settings, registration period,
 // the student's enrollments and the registration cart.
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { Component, createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { supabase } from './lib/supabase.js'
 import * as api from './lib/api.js'
 import Layout from './components/Layout.jsx'
+import Notice from './components/Notice.jsx'
 import Login from './pages/Login.jsx'
 import Browse from './pages/student/Browse.jsx'
 import Register from './pages/student/Register.jsx'
 import MyCourses from './pages/student/MyCourses.jsx'
 import Timetable from './pages/student/Timetable.jsx'
+import Profile from './pages/student/Profile.jsx'
 import Courses from './pages/staff/Courses.jsx'
 import Periods from './pages/staff/Periods.jsx'
 import Reports from './pages/staff/Reports.jsx'
@@ -103,7 +105,8 @@ function useAppState() {
   useEffect(() => {
     if (!cartKey) return setCart([])
     try {
-      setCart(JSON.parse(localStorage.getItem(cartKey)) || [])
+      const saved = JSON.parse(localStorage.getItem(cartKey))
+      setCart(Array.isArray(saved) ? [...new Set(saved)] : [])
     } catch {
       setCart([])
     }
@@ -131,7 +134,10 @@ function useAppState() {
     loadError,
     reloadSettings,
     reloadEnrollments,
+    // the same section is never added twice
     addToCart: (id) => !cart.includes(id) && saveCart([...cart, id]),
+    // swap one section of a course for another section of the same course
+    replaceInCart: (oldId, newId) => saveCart(cart.map((c) => (c === oldId ? newId : c)).filter((c, i, all) => all.indexOf(c) === i)),
     removeFromCart: (id) => saveCart(cart.filter((c) => c !== id)),
     clearCart: () => saveCart([]),
   }
@@ -142,39 +148,78 @@ function useAppState() {
 function RequireRole({ role, children }) {
   const app = useApp()
   const location = useLocation()
-  if (app.loading) return <p className="muted">Loading…</p>
-  if (app.loadError) return <p className="error-text">Could not load your account: {app.loadError}</p>
+  const { reloadSettings, reloadEnrollments } = app
+  const ready = !app.loading && app.profile && app.profile.role === role
+
+  // Fetch settings (demo date) and enrollments again on every page change, so
+  // a date changed by staff applies without a hard refresh.
+  useEffect(() => {
+    if (!ready) return
+    reloadSettings().catch(() => {})
+    if (role === 'student') reloadEnrollments().catch(() => {})
+  }, [ready, role, location.pathname, reloadSettings, reloadEnrollments])
+
+  if (app.loading) return <p className="loading">Loading…</p>
+  if (app.loadError) return <Notice type="error">Could not load your account: {app.loadError}</Notice>
   if (!app.session || !app.profile) return <Navigate to="/login" replace state={{ from: location.pathname }} />
-  if (!app.settings) return <p className="error-text">System settings not found. Run supabase/2_seed.sql in Supabase.</p>
   if (app.profile.role !== role) {
     return <Navigate to={homeFor(app.profile)} replace state={{ notice: 'You do not have access to that page.' }} />
   }
+  if (!app.settings) return <Notice type="error">System settings not found. Run supabase/2_seed.sql in Supabase.</Notice>
   return children
 }
 
 // "/" and unknown paths: send the user to the right place
 function HomeRedirect() {
   const app = useApp()
-  if (app.loading) return <p className="muted">Loading…</p>
+  if (app.loading) return <p className="loading">Loading…</p>
   return <Navigate to={app.profile ? homeFor(app.profile) : '/login'} replace />
+}
+
+// If a page crashes, show a readable message instead of a blank page
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { error: null }
+  }
+  static getDerivedStateFromError(error) {
+    return { error }
+  }
+  componentDidUpdate(prevProps) {
+    // navigating to another page clears the error
+    if (prevProps.path !== this.props.path && this.state.error) this.setState({ error: null })
+  }
+  render() {
+    if (this.state.error) {
+      return <Notice type="error">Something went wrong on this page: {this.state.error.message}. Try reloading.</Notice>
+    }
+    return this.props.children
+  }
+}
+
+function Guarded({ role, children }) {
+  const location = useLocation()
+  const page = <ErrorBoundary path={location.pathname}>{children}</ErrorBoundary>
+  return role ? <RequireRole role={role}>{page}</RequireRole> : page
 }
 
 export default function App() {
   const app = useAppState()
-  const student = (page) => <RequireRole role="student">{page}</RequireRole>
-  const staff = (page) => <RequireRole role="staff">{page}</RequireRole>
+  const student = (page) => <Guarded role="student">{page}</Guarded>
+  const staff = (page) => <Guarded role="staff">{page}</Guarded>
 
   return (
     <AppContext.Provider value={app}>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/login" element={<Login />} />
-          <Route path="/team" element={<Team />} />
+          <Route path="/login" element={<Guarded>{<Login />}</Guarded>} />
+          <Route path="/team" element={<Guarded>{<Team />}</Guarded>} />
 
           <Route path="/student/browse" element={student(<Browse />)} />
           <Route path="/student/register" element={student(<Register />)} />
           <Route path="/student/my-courses" element={student(<MyCourses />)} />
           <Route path="/student/timetable" element={student(<Timetable />)} />
+          <Route path="/student/profile" element={student(<Profile />)} />
 
           <Route path="/staff/courses" element={staff(<Courses />)} />
           <Route path="/staff/periods" element={staff(<Periods />)} />

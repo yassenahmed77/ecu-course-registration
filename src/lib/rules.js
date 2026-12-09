@@ -23,43 +23,52 @@ export function checkRegistrationWindow(period, today) {
 // ---------- 3.2 Prerequisites ----------
 // cartCourses = the course rows of the sections in the cart
 export function checkPrerequisites(student, cartCourses) {
-  const completed = student.completed_courses || []
+  const passed = student.completed_courses || []
   const problems = []
   for (const course of cartCourses) {
-    const missing = (course.prerequisites || []).filter((p) => !completed.includes(p))
+    const missing = (course.prerequisites || []).filter((p) => !passed.includes(p))
     if (missing.length > 0) problems.push(`${course.code} needs ${missing.join(' and ')}`)
   }
   return {
     step: '3.2',
     label: 'Prerequisites',
     ok: problems.length === 0,
-    message: problems.length === 0 ? 'All prerequisites completed' : problems.join('; '),
+    message: problems.length === 0 ? 'All prerequisites passed' : problems.join('; '),
   }
 }
 
-// ---------- 3.2 Duplicate / completed courses ----------
+// ---------- 3.2 Duplicates: one section per course ----------
+// Fails if: the course is already passed, the student already holds a section
+// of the course, the same section is in the cart twice, or the cart holds two
+// sections of the same course.
 export function checkDuplicates(student, cartSections, enrolledSections) {
-  const completed = student.completed_courses || []
+  const passed = student.completed_courses || []
   const problems = []
-  const seenInCart = []
+  const seenIds = []
+  const seenCourses = []
   for (const s of cartSections) {
-    if (completed.includes(s.course_code)) {
-      problems.push(`${s.course_code} is already completed`)
+    if (passed.includes(s.course_code)) {
+      problems.push(`${s.course_code} is already passed`)
     }
     const enrolled = enrolledSections.find((e) => e.course_code === s.course_code)
-    if (enrolled) {
-      problems.push(`Already enrolled in ${s.course_code} (${enrolled.id})`)
+    if (enrolled && enrolled.id === s.id) {
+      problems.push(`Already enrolled in ${s.id}`)
+    } else if (enrolled) {
+      problems.push(`You already have a section of ${s.course_code} (${enrolled.id})`)
     }
-    if (seenInCart.includes(s.course_code)) {
+    if (seenIds.includes(s.id)) {
+      problems.push(`${s.id} is in the cart twice`)
+    } else if (seenCourses.includes(s.course_code)) {
       problems.push(`Cart has two sections of ${s.course_code}`)
     }
-    seenInCart.push(s.course_code)
+    seenIds.push(s.id)
+    seenCourses.push(s.course_code)
   }
   return {
     step: '3.2',
-    label: 'Duplicate / completed courses',
+    label: 'One section per course',
     ok: problems.length === 0,
-    message: problems.length === 0 ? 'No duplicate or completed courses' : problems.join('; '),
+    message: problems.length === 0 ? 'No duplicate or passed courses' : problems.join('; '),
   }
 }
 
@@ -67,7 +76,7 @@ export function checkDuplicates(student, cartSections, enrolledSections) {
 export function checkCreditLimit(student, enrolledCredits, cartCredits) {
   const total = enrolledCredits + cartCredits
   const limit = student.credit_limit
-  const ok = total <= limit
+  const ok = total <= limit // exactly at the limit is allowed
   return {
     step: '3.2',
     label: 'Credit-hour limit',
@@ -97,7 +106,7 @@ export function checkTimetableConflicts(cartSections, enrolledSections) {
   // cart vs. sections the student is already enrolled in
   for (const c of cartSections) {
     for (const e of enrolledSections) {
-      if (sectionsOverlap(c, e)) {
+      if (c.id !== e.id && sectionsOverlap(c, e)) {
         problems.push(`${c.id} clashes with your current section ${e.id} (${clashWhen(c, e)})`)
       }
     }
@@ -107,7 +116,7 @@ export function checkTimetableConflicts(cartSections, enrolledSections) {
     for (let j = i + 1; j < cartSections.length; j++) {
       const a = cartSections[i]
       const b = cartSections[j]
-      if (sectionsOverlap(a, b)) {
+      if (a.id !== b.id && sectionsOverlap(a, b)) {
         problems.push(`${b.id} clashes with ${a.id} (${clashWhen(a, b)})`)
       }
     }
@@ -122,12 +131,18 @@ export function checkTimetableConflicts(cartSections, enrolledSections) {
 
 // ---------- 3.3 Seat availability ----------
 // seats = { 'CSC 1100-01': { capacity: 40, taken: 34 }, ... }
+// Checked again here even though the UI disables full ("Complete") sections:
+// someone may take the last seat while the page is open.
+export function isComplete(seat) {
+  return seat.taken >= seat.capacity
+}
+
 export function checkCapacity(cartSections, seats) {
   const problems = []
   for (const s of cartSections) {
     const seat = seats[s.id] || { capacity: s.capacity, taken: 0 }
-    if (seat.taken >= seat.capacity) {
-      problems.push(`${s.id} is full (${seat.taken} / ${seat.capacity})`)
+    if (isComplete(seat)) {
+      problems.push(`${s.id} is complete (${seat.taken} / ${seat.capacity})`)
     }
   }
   return {
@@ -156,6 +171,34 @@ export function validateRegistration({ student, period, today, cartSections, enr
   return { ok: checks.every((c) => c.ok), checks }
 }
 
+// ---------- What the Browse page shows for one section ----------
+// Returns:
+//   label:  'Passed' | 'Enrolled' | 'In cart' | 'Missing prerequisite' | 'Complete' | 'Available'
+//   action: 'add' | 'replace' | 'remove' | null   (which button to show)
+//   note:   why the button is disabled, or '' if it is not
+//   replaces: id of the cart section that 'replace' swaps out
+// "Complete" means the section is full (taken >= capacity).
+export function sectionStatus({ student, course, section, seat, enrolledSections, cartSections }) {
+  const passed = (student.completed_courses || []).includes(course.code)
+  const full = isComplete(seat)
+  const enrolledSame = enrolledSections.find((e) => e.id === section.id)
+  const enrolledOther = enrolledSections.find((e) => e.course_code === course.code && e.id !== section.id)
+  const inCart = cartSections.some((c) => c.id === section.id)
+  const cartOther = cartSections.find((c) => c.course_code === course.code && c.id !== section.id)
+  const prereqsMet = (course.prerequisites || []).every((p) => (student.completed_courses || []).includes(p))
+
+  if (passed) return { label: 'Passed', action: null, note: 'You already passed this course' }
+  if (enrolledSame) return { label: 'Enrolled', action: null, note: '' }
+  if (inCart) return { label: 'In cart', action: 'remove', note: '' }
+
+  const label = !prereqsMet ? 'Missing prerequisite' : full ? 'Complete' : 'Available'
+  if (enrolledOther) return { label, action: 'add', note: 'You already have a section of this course' }
+  if (full) return { label, action: cartOther ? 'replace' : 'add', note: 'This section is complete (no seats left)' }
+  if (cartOther) return { label, action: 'replace', note: '', replaces: cartOther.id }
+  // Missing prerequisite can still be added: the Register checks explain why it fails
+  return { label, action: 'add', note: '' }
+}
+
 // ---------- UC-04 Drop: allowed until the drop deadline (inclusive) ----------
 export function canDrop(period, today) {
   if (!period) return { ok: false, message: 'No registration period is set for this semester' }
@@ -171,18 +214,17 @@ export function canDrop(period, today) {
 // These return a list of error messages; an empty list means "OK to save".
 // =====================================================================
 
-// course = { code, title, credit_hours, department, prerequisites }
+// course = { code, title, credit_hours, prerequisites }
 // isNew: true when adding (the code must not exist yet)
 export function validateCourse(course, existingCourses, isNew) {
   const errors = []
-  if (!course.code.trim()) errors.push('Course code is required')
+  const code = course.code.trim()
+  if (!code) errors.push('Course code is required')
+  else if (!/^[A-Z]{2,4} \d{4}$/.test(code)) errors.push('Course code must look like "CSC 1100"')
   if (!course.title.trim()) errors.push('Title is required')
-  if (!course.department.trim()) errors.push('Department is required')
   if (!(Number(course.credit_hours) >= 1)) errors.push('Credit hours must be at least 1')
-  if (isNew && existingCourses.some((c) => c.code === course.code.trim())) {
-    errors.push(`Course ${course.code.trim()} already exists`)
-  }
-  if (course.prerequisites.includes(course.code.trim())) errors.push('A course cannot be its own prerequisite')
+  if (isNew && existingCourses.some((c) => c.code === code)) errors.push(`Course ${code} already exists`)
+  if (course.prerequisites.includes(code)) errors.push('A course cannot be its own prerequisite')
   return errors
 }
 
@@ -204,7 +246,7 @@ export function validateSection(section, otherSections, taken, isNew) {
   if (isNew && otherSections.some((s) => s.id === section.id)) errors.push(`Section ${section.id} already exists`)
 
   // Same room, same day, overlapping time (inactive sections do not use the room)
-  if (section.room.trim() && section.start_time && section.end_time && section.status !== 'inactive') {
+  if (section.room.trim() && section.start_time && section.end_time && section.status !== 'inactive' && section.days.length) {
     for (const other of otherSections) {
       if (other.id === section.id || other.status === 'inactive') continue
       if (other.room.trim().toLowerCase() === section.room.trim().toLowerCase() && sectionsOverlap(section, other)) {

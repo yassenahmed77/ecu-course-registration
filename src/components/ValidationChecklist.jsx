@@ -4,32 +4,44 @@
 //   saved:       true if the enrollment was saved
 //   saveMessage: extra text for the save row when nothing was saved
 export default function ValidationChecklist({ checks, saved, saveMessage }) {
+  const rows = [
+    ...checks,
+    {
+      step: '3.4',
+      label: 'Save enrollment',
+      ok: saved,
+      message: saved ? 'All selected sections were registered.' : saveMessage,
+      saveRow: true,
+    },
+  ]
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className="table table-stack checklist">
         <thead>
           <tr>
-            <th style={{ width: 60 }}>Step</th>
+            <th style={{ width: 56 }}>Step</th>
             <th>Check</th>
-            <th style={{ width: 80 }}>Result</th>
+            <th style={{ width: 100 }}>Result</th>
             <th>Details</th>
           </tr>
         </thead>
         <tbody>
-          {checks.map((c, i) => (
+          {rows.map((c, i) => (
             <tr key={i}>
-              <td>{c.step}</td>
-              <td>{c.label}</td>
-              <td className={c.ok ? 'ok-text' : 'error-text'}>{c.ok ? 'Passed' : 'Failed'}</td>
-              <td>{c.message}</td>
+              <td data-label="Step">{c.step}</td>
+              <td data-label="Check">
+                <strong>{c.label}</strong>
+              </td>
+              <td data-label="Result">
+                {c.ok ? (
+                  <span className="badge badge-green">{c.saveRow ? 'Saved' : 'Passed'}</span>
+                ) : (
+                  <span className="badge badge-red">{c.saveRow ? 'Not saved' : 'Failed'}</span>
+                )}
+              </td>
+              <td data-label="Details">{c.message}</td>
             </tr>
           ))}
-          <tr>
-            <td>3.4</td>
-            <td>Save enrollment</td>
-            <td className={saved ? 'ok-text' : 'error-text'}>{saved ? 'Saved' : 'Not saved'}</td>
-            <td>{saved ? 'All selected sections were registered.' : saveMessage}</td>
-          </tr>
         </tbody>
       </table>
     </div>

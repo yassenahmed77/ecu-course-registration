@@ -1,5 +1,5 @@
 // UC-03 Register Courses — DFD Process 3.0 (3.1–3.4)
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
@@ -17,23 +17,33 @@ function currentSections(enrollments, semester) {
 }
 
 export default function Register() {
-  const { profile, settings, period, enrollments, cart, removeFromCart, clearCart, reloadEnrollments } = useApp()
+  const { profile, settings, period, enrollments, cart, removeFromCart, clearCart, reloadEnrollments, reloadSettings } =
+    useApp()
   const semester = settings.current_semester
 
   const [courses, setCourses] = useState([])
   const [sections, setSections] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // a ref changes immediately (state only after re-render): blocks double clicks / double submits
+  const busyRef = useRef(false)
   // result of the last "Check and register": { checks, saved, saveMessage, notice }
   const [result, setResult] = useState(null)
 
   useEffect(() => {
+    let cancelled = false
     Promise.all([api.getCourses(), api.getSections(semester, { publishedOnly: true })])
       .then(([c, s]) => {
+        if (cancelled) return
         setCourses(c)
         setSections(s)
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoaded(true))
+    return () => {
+      cancelled = true
+    }
   }, [semester])
 
   const coursesByCode = Object.fromEntries(courses.map((c) => [c.code, c]))
@@ -43,6 +53,7 @@ export default function Register() {
   const enrolledSections = currentSections(enrollments, semester)
   const enrolledCredits = creditsOf(enrolledSections)
   const cartCredits = creditsOf(cartSections)
+  const total = enrolledCredits + cartCredits
 
   // Timetable preview: enrolled + cart, clashing blocks get a red border
   const previewItems = [
@@ -59,19 +70,26 @@ export default function Register() {
   }
 
   async function handleCheckAndRegister() {
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError('')
     setResult(null)
     try {
-      // 1. Fresh data: seats may have changed since the page was opened
-      const [seats, freshEnrollments] = await Promise.all([api.getSeats(), reloadEnrollments()])
+      // 1. Fresh data: seats, enrollments and the (demo) date may have changed
+      const [seats, freshEnrollments, freshSettings] = await Promise.all([
+        api.getSeats(),
+        reloadEnrollments(),
+        reloadSettings(),
+      ])
+      const freshPeriod = await api.getPeriod(freshSettings.current_semester)
       const enrolledNow = currentSections(freshEnrollments, semester)
-      const today = getToday(settings)
+      const today = getToday(freshSettings)
 
       // 2. Run every rule (3.1–3.3)
       const { ok, checks } = validateRegistration({
         student: profile,
-        period,
+        period: freshPeriod,
         today,
         cartSections,
         enrolledSections: enrolledNow,
@@ -95,12 +113,12 @@ export default function Register() {
       try {
         await api.enroll(profile.id, cartSections.map((s) => s.id))
       } catch (err) {
-        // e.g. someone took the last seat a moment ago ("Section MTH 1201-01 is full")
+        // e.g. someone took the last seat a moment ago
         await api.logAudit('REGISTER_REJECTED', `Sections: ${sectionList}. Database: ${err.message}`).catch(() => {})
         setResult({
           checks,
           saved: false,
-          saveMessage: `Not saved — ${err.message}. Nothing was registered.`,
+          saveMessage: err.message,
           notice: { type: 'error', text: err.message },
         })
         return
@@ -122,50 +140,77 @@ export default function Register() {
     } catch (err) {
       setError(err.message)
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
 
   return (
     <div>
-      <h1>Register Courses</h1>
-      <p className="page-desc">Review your registration cart, then check and register. All sections are saved together or none are.</p>
+      <div className="page-header">
+        <h1>Register Courses</h1>
+        <p>Review your cart, then check and register. All sections are saved together or none are.</p>
+      </div>
 
       {error && <Notice type="error">{error}</Notice>}
-      {result && result.notice && <Notice type={result.notice.type}>{result.notice.text}</Notice>}
+      {result && result.notice && (
+        <Notice
+          type={result.notice.type}
+          action={
+            result.saved ? (
+              <Link to="/student/timetable" className="btn btn-small btn-secondary">
+                View timetable
+              </Link>
+            ) : null
+          }
+        >
+          {result.notice.text}
+        </Notice>
+      )}
 
-      <div className="two-col">
-        <section>
+      <div className="register-layout">
+        <section className="card register-cart">
           <h2>Registration cart</h2>
-          {cartSections.length === 0 ? (
-            <p className="muted">
-              Your cart is empty. <Link to="/student/browse">Browse courses</Link> to add sections.
-            </p>
+          {!loaded ? (
+            <p className="loading">Loading cart…</p>
+          ) : cartSections.length === 0 ? (
+            <div className="empty">
+              <p>Your cart is empty.</p>
+              <Link to="/student/browse" className="btn btn-secondary">
+                Browse courses
+              </Link>
+            </div>
           ) : (
             <div className="table-wrap">
-              <table className="table">
+              <table className="table table-stack">
                 <thead>
                   <tr>
                     <th>Section</th>
-                    <th>Course</th>
-                    <th className="num">Credit hours</th>
+                    <th className="num">Hours</th>
                     <th>Days / time</th>
-                    <th></th>
+                    <th className="actions-col"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {cartSections.map((s) => (
                     <tr key={s.id}>
-                      <td className="nowrap">{s.id}</td>
-                      <td>{coursesByCode[s.course_code]?.title}</td>
-                      <td className="num">{coursesByCode[s.course_code]?.credit_hours}</td>
-                      <td>
-                        {formatDays(s.days)}
-                        <br />
-                        <span className="nowrap">{formatTimeRange(s.start_time, s.end_time)}</span>
+                      <td data-label="Section">
+                        <strong className="nowrap">{s.id}</strong>
+                        <div className="muted small">{coursesByCode[s.course_code]?.title}</div>
                       </td>
-                      <td>
-                        <button type="button" className="btn btn-small btn-secondary" onClick={() => handleRemove(s.id)}>
+                      <td data-label="Credit hours" className="num">
+                        {coursesByCode[s.course_code]?.credit_hours}
+                      </td>
+                      <td data-label="Days / time">
+                        {formatDays(s.days)} · <span className="nowrap">{formatTimeRange(s.start_time, s.end_time)}</span>
+                      </td>
+                      <td data-label="" className="actions-cell">
+                        <button
+                          type="button"
+                          className="btn btn-small btn-secondary"
+                          disabled={busy}
+                          onClick={() => handleRemove(s.id)}
+                        >
                           Remove
                         </button>
                       </td>
@@ -176,37 +221,48 @@ export default function Register() {
             </div>
           )}
 
-          <p>
-            Current: {enrolledCredits} h + Cart: {cartCredits} h = {enrolledCredits + cartCredits} / {profile.credit_limit}{' '}
-            credit hours
-          </p>
+          <div className="credit-sum">
+            <span>
+              Current: {enrolledCredits} h + Cart: {cartCredits} h
+            </span>
+            <strong className={total > profile.credit_limit ? 'error-text' : ''}>
+              = {total} / {profile.credit_limit} credit hours
+            </strong>
+          </div>
 
           <button
             type="button"
-            className="btn"
+            className="btn btn-primary-action"
             onClick={handleCheckAndRegister}
-            disabled={busy || cartSections.length === 0}
+            disabled={busy || !loaded || cartSections.length === 0}
           >
             {busy ? 'Checking…' : 'Check and register'}
           </button>
         </section>
 
-        <section>
+        {result && (
+          <section className="card register-checks">
+            <h2>Registration checks</h2>
+            <ValidationChecklist checks={result.checks} saved={result.saved} saveMessage={result.saveMessage} />
+          </section>
+        )}
+
+        <section className="card register-preview">
           <h2>Timetable preview</h2>
-          <p className="muted small">
-            <span className="legend legend-enrolled" /> Registered &nbsp; <span className="legend legend-cart" /> In cart
-            &nbsp; <span className="legend legend-clash" /> Clash
-          </p>
+          <div className="legend-row">
+            <span>
+              <span className="legend legend-enrolled" /> Registered (colour = course)
+            </span>
+            <span>
+              <span className="legend legend-cart" /> In cart
+            </span>
+            <span>
+              <span className="legend legend-clash" /> Clash
+            </span>
+          </div>
           <TimetableGrid items={previewItems} emptyText="Nothing to show yet." />
         </section>
       </div>
-
-      {result && (
-        <section>
-          <h2>Registration checks</h2>
-          <ValidationChecklist checks={result.checks} saved={result.saved} saveMessage={result.saveMessage} />
-        </section>
-      )}
     </div>
   )
 }

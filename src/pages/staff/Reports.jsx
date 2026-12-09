@@ -6,7 +6,6 @@ import * as api from '../../lib/api.js'
 import Notice from '../../components/Notice.jsx'
 
 const COLUMNS = [
-  ['course', 'Course', false],
   ['id', 'Section', false],
   ['instructor', 'Instructor', false],
   ['taken', 'Enrolled', true],
@@ -22,8 +21,9 @@ export default function Reports() {
   const [sections, setSections] = useState([])
   const [seats, setSeats] = useState({})
   const [enrollments, setEnrollments] = useState([])
+  const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
-  const [department, setDepartment] = useState('')
+  const [courseFilter, setCourseFilter] = useState('')
   const [sortKey, setSortKey] = useState('id')
   const [sortAsc, setSortAsc] = useState(true)
 
@@ -37,19 +37,17 @@ export default function Reports() {
         setEnrollments(e)
       })
       .catch((err) => setError(err.message))
+      .finally(() => setLoaded(true))
   }, [semester])
-
-  const courseOf = (code) => courses.find((c) => c.code === code)
 
   // One row per section
   const allRows = sections.map((s) => {
     const taken = seats[s.id] ? seats[s.id].taken : 0
-    const course = courseOf(s.course_code)
+    const course = courses.find((c) => c.code === s.course_code)
     return {
       id: s.id,
       course: s.course_code,
       title: course ? course.title : '',
-      department: course ? course.department : '',
       instructor: s.instructor,
       taken,
       capacity: s.capacity,
@@ -58,7 +56,7 @@ export default function Reports() {
   })
 
   const rows = allRows
-    .filter((r) => !department || r.department === department)
+    .filter((r) => !courseFilter || r.course === courseFilter)
     .sort((a, b) => {
       const x = a[sortKey]
       const y = b[sortKey]
@@ -98,81 +96,130 @@ export default function Reports() {
     URL.revokeObjectURL(url)
   }
 
-  const departments = [...new Set(courses.map((c) => c.department))].sort()
-
   return (
     <div>
-      <h1>Enrollment Reports</h1>
-      <p className="page-desc">Seat usage per section for {semester}. Counts only — no student names are shown.</p>
+      <div className="page-header">
+        <h1>Enrollment Reports</h1>
+        <p>Seat usage per section for {semester}. Counts only — no student names are shown.</p>
+      </div>
 
       {error && <Notice type="error">{error}</Notice>}
 
       <div className="stats">
-        <div className="stat">
-          <div className="stat-value">{totalEnrollments}</div>
+        <div className="card stat">
           <div className="stat-label">Total enrollments</div>
+          <div className="stat-value">{loaded ? totalEnrollments : '–'}</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{studentsRegistered}</div>
+        <div className="card stat">
           <div className="stat-label">Students registered</div>
+          <div className="stat-value">{loaded ? studentsRegistered : '–'}</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{sectionsFull}</div>
-          <div className="stat-label">Sections full</div>
+        <div className="card stat">
+          <div className="stat-label">Sections complete</div>
+          <div className="stat-value">{loaded ? sectionsFull : '–'}</div>
         </div>
-        <div className="stat">
-          <div className="stat-value">{averageFill}%</div>
+        <div className="card stat">
           <div className="stat-label">Average seat fill</div>
+          <div className="stat-value">{loaded ? `${averageFill}%` : '–'}</div>
         </div>
       </div>
 
-      <div className="inline-form">
-        <div>
-          <label htmlFor="r-dept">Department</label>
-          <select id="r-dept" value={department} onChange={(e) => setDepartment(e.target.value)}>
-            <option value="">All departments</option>
-            {departments.map((d) => (
-              <option key={d}>{d}</option>
-            ))}
-          </select>
-        </div>
-        <button type="button" className="btn btn-secondary" onClick={exportCsv}>
-          Export CSV
-        </button>
-      </div>
-
-      <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              {COLUMNS.map(([key, label, numeric]) => (
-                <th key={key} className={`sortable ${numeric ? 'num' : ''}`} onClick={() => sortBy(key)}>
-                  {label}
-                  {sortKey === key ? (sortAsc ? ' ▲' : ' ▼') : ''}
-                </th>
+      <section className="card">
+        <div className="inline-form">
+          <div className="field">
+            <label htmlFor="r-course">Course</label>
+            <select id="r-course" value={courseFilter} onChange={(e) => setCourseFilter(e.target.value)}>
+              <option value="">All courses</option>
+              {courses.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.title}
+                </option>
               ))}
-              <th style={{ width: '25%' }}>Seat fill</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <td className="nowrap">{r.course}</td>
-                <td className="nowrap">{r.id}</td>
-                <td>{r.instructor}</td>
-                <td className="num">{r.taken}</td>
-                <td className="num">{r.capacity}</td>
-                <td className="num">{r.fill}%</td>
-                <td>
-                  <div className="bar-track">
-                    <div className={`bar ${r.fill >= 95 ? 'bar-high' : ''}`} style={{ width: `${Math.min(r.fill, 100)}%` }} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="r-sort">Sort by</label>
+            <select
+              id="r-sort"
+              value={`${sortKey}:${sortAsc ? 'asc' : 'desc'}`}
+              onChange={(e) => {
+                const [key, dir] = e.target.value.split(':')
+                setSortKey(key)
+                setSortAsc(dir === 'asc')
+              }}
+            >
+              {COLUMNS.map(([key, label]) => [
+                <option key={key + 'a'} value={`${key}:asc`}>
+                  {label} (ascending)
+                </option>,
+                <option key={key + 'd'} value={`${key}:desc`}>
+                  {label} (descending)
+                </option>,
+              ])}
+            </select>
+          </div>
+          <div className="button-row">
+            <button type="button" className="btn btn-secondary" onClick={exportCsv} disabled={!loaded || rows.length === 0}>
+              Export CSV
+            </button>
+          </div>
+        </div>
+
+        {!loaded ? (
+          <p className="loading">Loading…</p>
+        ) : rows.length === 0 ? (
+          <p className="empty-inline">No sections to report.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table table-stack">
+              <thead>
+                <tr>
+                  {COLUMNS.map(([key, label, numeric]) => (
+                    <th
+                      key={key}
+                      className={`sortable ${numeric ? 'num' : ''}`}
+                      onClick={() => sortBy(key)}
+                      aria-sort={sortKey === key ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+                    >
+                      {label}
+                      <span className="sort-mark">{sortKey === key ? (sortAsc ? ' ▲' : ' ▼') : ''}</span>
+                    </th>
+                  ))}
+                  <th className="bar-col">Seat fill</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id}>
+                    <td data-label="Section" className="nowrap">
+                      <strong>{r.id}</strong>
+                      <div className="muted small">{r.title}</div>
+                    </td>
+                    <td data-label="Instructor">{r.instructor}</td>
+                    <td data-label="Enrolled" className="num">
+                      {r.taken}
+                    </td>
+                    <td data-label="Capacity" className="num">
+                      {r.capacity}
+                    </td>
+                    <td data-label="Fill %" className="num">
+                      {r.fill}%
+                    </td>
+                    <td data-label="Seat fill" className="bar-cell">
+                      <div className="bar-track">
+                        <div
+                          className={`bar ${r.fill >= 95 ? 'bar-high' : ''}`}
+                          style={{ width: `${Math.min(r.fill, 100)}%` }}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   )
 }
