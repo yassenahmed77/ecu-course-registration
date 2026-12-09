@@ -35,30 +35,33 @@ insert into public.courses (code, title, credit_hours, prerequisites, department
 ('ENG 1101', 'English Language I',              2, '{}',                     'Languages',           'Academic reading and writing skills.');
 
 -- ---------- Sections (Spring 2027) ----------
+-- Every section meets ONE day a week for a 2-hour lecture.
+-- Time slots: 9:00-11:00, 11:15-13:15, 13:30-15:30 (Saturday to Thursday).
 -- Notes for the demo:
---   * MTH 1201-01 is filled to capacity below  -> "Section is full"
---   * CSC 2301-02 and INF 2101-01 meet at the same time -> "Timetable conflict"
+--   * MTH 1201-01 is filled to capacity below  -> "Complete"
+--   * CSC 2301-02 and INF 2101-01 both meet Saturday 9:00-11:00 -> "Timetable conflict"
+--   * INF 2101-02 (Thursday 11:15) does NOT clash with MTH 1201-02 (Thursday 9:00-11:00)
 --   * CSC 3501-02 is a draft -> students cannot see it
 insert into public.sections (id, course_code, semester, instructor, days, start_time, end_time, room, capacity, status) values
-('CSC 1100-01', 'CSC 1100', 'Spring 2027', 'Dr. Hany Farouk',   '{Sat,Mon}', '09:00', '10:30', 'B-101', 40, 'published'),
-('CSC 1100-02', 'CSC 1100', 'Spring 2027', 'Dr. Hany Farouk',   '{Sun,Tue}', '12:30', '14:00', 'B-101', 40, 'published'),
-('CSC 1200-01', 'CSC 1200', 'Spring 2027', 'Dr. Mona Saleh',    '{Sun,Tue}', '09:00', '10:30', 'B-102', 35, 'published'),
-('CSC 1200-02', 'CSC 1200', 'Spring 2027', 'Dr. Mona Saleh',    '{Mon,Wed}', '14:15', '15:45', 'B-102', 35, 'published'),
-('CSC 2201-01', 'CSC 2201', 'Spring 2027', 'Dr. Tarek Nabil',   '{Sun,Tue}', '10:45', '12:15', 'B-204', 35, 'published'),
-('CSC 2201-02', 'CSC 2201', 'Spring 2027', 'Dr. Tarek Nabil',   '{Mon,Wed}', '09:00', '10:30', 'B-204', 35, 'published'),
-('CSC 2301-01', 'CSC 2301', 'Spring 2027', 'Dr. Rania Adel',    '{Sat,Mon}', '12:30', '14:00', 'B-205', 30, 'published'),
-('CSC 2301-02', 'CSC 2301', 'Spring 2027', 'Dr. Rania Adel',    '{Sat,Mon}', '09:00', '10:30', 'B-205', 30, 'published'),
-('CSC 3401-01', 'CSC 3401', 'Spring 2027', 'Dr. Karim Lotfy',   '{Sun,Tue}', '14:15', '15:45', 'Lab-3', 30, 'published'),
-('CSC 3501-01', 'CSC 3501', 'Spring 2027', 'Dr. Laila Mansour', '{Mon,Wed}', '12:30', '14:00', 'B-301', 30, 'published'),
-('CSC 3501-02', 'CSC 3501', 'Spring 2027', 'Dr. Laila Mansour', '{Thu}',     '14:15', '15:45', 'B-301', 30, 'draft'),
-('INF 2101-01', 'INF 2101', 'Spring 2027', 'Dr. Sherif Kamal',  '{Sat,Mon}', '09:00', '10:30', 'A-110', 40, 'published'),
-('INF 2101-02', 'INF 2101', 'Spring 2027', 'Dr. Sherif Kamal',  '{Wed,Thu}', '10:45', '12:15', 'A-110', 40, 'published'),
-('INF 2202-01', 'INF 2202', 'Spring 2027', 'Dr. Noha Ezzat',    '{Sun,Tue}', '14:15', '15:45', 'Lab-1', 35, 'published'),
-('MTH 1101-01', 'MTH 1101', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Sat,Wed}', '10:45', '12:15', 'A-201', 45, 'published'),
-('MTH 1201-01', 'MTH 1201', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Sun,Tue}', '12:30', '14:00', 'A-201', 30, 'published'),
-('MTH 1201-02', 'MTH 1201', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Wed,Thu}', '09:00', '10:30', 'A-202', 40, 'published'),
-('PHY 1101-01', 'PHY 1101', 'Spring 2027', 'Dr. Walid Samir',   '{Mon,Wed}', '10:45', '12:15', 'C-105', 40, 'published'),
-('ENG 1101-01', 'ENG 1101', 'Spring 2027', 'Ms. Dina Youssef',  '{Thu}',     '12:30', '14:00', 'A-005', 30, 'published');
+('CSC 1100-01', 'CSC 1100', 'Spring 2027', 'Dr. Hany Farouk',   '{Sat}', '09:00', '11:00', 'B-101', 40, 'published'),
+('CSC 1100-02', 'CSC 1100', 'Spring 2027', 'Dr. Hany Farouk',   '{Sun}', '13:30', '15:30', 'B-101', 40, 'published'),
+('CSC 1200-01', 'CSC 1200', 'Spring 2027', 'Dr. Mona Saleh',    '{Sun}', '09:00', '11:00', 'B-102', 35, 'published'),
+('CSC 1200-02', 'CSC 1200', 'Spring 2027', 'Dr. Mona Saleh',    '{Mon}', '13:30', '15:30', 'B-102', 35, 'published'),
+('CSC 2201-01', 'CSC 2201', 'Spring 2027', 'Dr. Tarek Nabil',   '{Sun}', '11:15', '13:15', 'B-204', 35, 'published'),
+('CSC 2201-02', 'CSC 2201', 'Spring 2027', 'Dr. Tarek Nabil',   '{Mon}', '09:00', '11:00', 'B-204', 35, 'published'),
+('CSC 2301-01', 'CSC 2301', 'Spring 2027', 'Dr. Rania Adel',    '{Sat}', '13:30', '15:30', 'B-205', 30, 'published'),
+('CSC 2301-02', 'CSC 2301', 'Spring 2027', 'Dr. Rania Adel',    '{Sat}', '09:00', '11:00', 'B-205', 30, 'published'),
+('CSC 3401-01', 'CSC 3401', 'Spring 2027', 'Dr. Karim Lotfy',   '{Tue}', '13:30', '15:30', 'Lab-3', 30, 'published'),
+('CSC 3501-01', 'CSC 3501', 'Spring 2027', 'Dr. Laila Mansour', '{Mon}', '11:15', '13:15', 'B-301', 30, 'published'),
+('CSC 3501-02', 'CSC 3501', 'Spring 2027', 'Dr. Laila Mansour', '{Thu}', '13:30', '15:30', 'B-301', 30, 'draft'),
+('INF 2101-01', 'INF 2101', 'Spring 2027', 'Dr. Sherif Kamal',  '{Sat}', '09:00', '11:00', 'A-110', 40, 'published'),
+('INF 2101-02', 'INF 2101', 'Spring 2027', 'Dr. Sherif Kamal',  '{Thu}', '11:15', '13:15', 'A-110', 40, 'published'),
+('INF 2202-01', 'INF 2202', 'Spring 2027', 'Dr. Noha Ezzat',    '{Tue}', '13:30', '15:30', 'Lab-1', 35, 'published'),
+('MTH 1101-01', 'MTH 1101', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Wed}', '11:15', '13:15', 'A-201', 45, 'published'),
+('MTH 1201-01', 'MTH 1201', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Sun}', '13:30', '15:30', 'A-201', 30, 'published'),
+('MTH 1201-02', 'MTH 1201', 'Spring 2027', 'Dr. Ahmed Fathy',   '{Thu}', '09:00', '11:00', 'A-202', 40, 'published'),
+('PHY 1101-01', 'PHY 1101', 'Spring 2027', 'Dr. Walid Samir',   '{Wed}', '09:00', '11:00', 'C-105', 40, 'published'),
+('ENG 1101-01', 'ENG 1101', 'Spring 2027', 'Ms. Dina Youssef',  '{Thu}', '13:30', '15:30', 'A-005', 30, 'published');
 
 -- ---------- 60 background students (no login) so the reports look realistic ----------
 insert into public.profiles (email, full_name, role, program, level, student_code)

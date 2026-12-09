@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
 import { sectionStatus } from '../../lib/rules.js'
-import { DAYS, courseMatches, formatDays, formatTimeRange } from '../../lib/format.js'
+import { DAYS, DAY_NAMES, courseMatches } from '../../lib/format.js'
+import Schedule from '../../components/Schedule.jsx'
 import Notice from '../../components/Notice.jsx'
 
 const BADGE = {
@@ -12,9 +13,11 @@ const BADGE = {
   Complete: 'badge-red',
   'Missing prerequisite': 'badge-amber',
   Enrolled: 'badge-navy',
-  'In cart': 'badge-navy',
+  Selected: 'badge-navy',
   Passed: 'badge-grey',
 }
+
+const BUTTON_TEXT = { add: 'Select section', remove: 'Remove', replace: 'Replace' }
 
 const NO_FILTERS = { search: '', course: '', day: '', onlyCanTake: false, hideComplete: false }
 
@@ -28,7 +31,7 @@ export default function Browse() {
   const [error, setError] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
-  // { from, to } while the student confirms swapping a section in the cart
+  // { from, to } while the student confirms swapping one selected section for another
   const [replacing, setReplacing] = useState(null)
   const [notice, setNotice] = useState('')
 
@@ -75,7 +78,7 @@ export default function Browse() {
     setNotice('')
     if (status.action === 'add') {
       addToCart(section.id)
-      setNotice(`${section.id} added to your cart.`)
+      setNotice(`${section.id} selected.`)
     } else if (status.action === 'remove') {
       removeFromCart(section.id)
     } else if (status.action === 'replace') {
@@ -85,7 +88,7 @@ export default function Browse() {
 
   function confirmReplace() {
     replaceInCart(replacing.from, replacing.to)
-    setNotice(`Replaced ${replacing.from} with ${replacing.to} in your cart.`)
+    setNotice(`Replaced ${replacing.from} with ${replacing.to}.`)
     setReplacing(null)
   }
 
@@ -93,7 +96,7 @@ export default function Browse() {
     <div>
       <div className="page-header">
         <h1>Browse Courses</h1>
-        <p>Sections offered in {semester}. Add one section per course to your cart, then check and register.</p>
+        <p>Sections offered in {semester}. Select one section per course, then check and register.</p>
       </div>
 
       {error && <Notice type="error">{error}</Notice>}
@@ -102,7 +105,7 @@ export default function Browse() {
           type="success"
           action={
             <Link to="/student/register" className="btn btn-small">
-              Go to cart ({cart.length})
+              Selected sections ({cart.length})
             </Link>
           }
         >
@@ -137,7 +140,9 @@ export default function Browse() {
           <select id="day" value={filters.day} onChange={(e) => setFilter('day', e.target.value)}>
             <option value="">Any day</option>
             {DAYS.map((d) => (
-              <option key={d}>{d}</option>
+              <option key={d} value={d}>
+                {DAY_NAMES[d]}
+              </option>
             ))}
           </select>
         </div>
@@ -205,7 +210,6 @@ export default function Browse() {
                   <th>Section</th>
                   <th>Instructor</th>
                   <th>Schedule</th>
-                  <th>Room</th>
                   <th className="num">Seats</th>
                   <th>Status</th>
                   <th className="actions-col"></th>
@@ -222,11 +226,7 @@ export default function Browse() {
                       </td>
                       <td data-label="Instructor">{s.instructor}</td>
                       <td data-label="Schedule">
-                        <div>{formatDays(s.days)}</div>
-                        <div className="nowrap">{formatTimeRange(s.start_time, s.end_time)}</div>
-                      </td>
-                      <td data-label="Room" className="nowrap">
-                        {s.room}
+                        <Schedule section={s} />
                       </td>
                       <td data-label="Seats" className="num nowrap">
                         {seat.taken} / {seat.capacity}
@@ -234,18 +234,20 @@ export default function Browse() {
                       <td data-label="Status">
                         <span className={`badge ${BADGE[status.label]}`}>{status.label}</span>
                       </td>
+                      {/* the button is always the last thing in the row / card */}
                       <td data-label="" className="actions-cell">
+                        {status.note && <div className="hint">{status.note}</div>}
                         {status.action && (
                           <button
                             type="button"
                             className={`btn btn-small ${status.action === 'add' ? '' : 'btn-secondary'}`}
                             disabled={Boolean(status.note)}
                             onClick={() => handleAction(status, s)}
+                            aria-label={`${BUTTON_TEXT[status.action]} ${s.id}`}
                           >
-                            {status.action === 'add' ? 'Add to cart' : status.action === 'remove' ? 'Remove' : 'Replace'}
+                            {BUTTON_TEXT[status.action]}
                           </button>
                         )}
-                        {status.note && <div className="hint">{status.note}</div>}
                       </td>
                     </tr>
                   )

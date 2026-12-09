@@ -2,7 +2,7 @@
 
 Prototype for **System Analysis and Design (INF 2101)**, Faculty of Computers and Information Systems, Academic Year 2026/2027.
 
-Students browse the sections offered this semester, add them to a cart and register. Before anything is saved, the system checks the registration window, prerequisites, duplicates, the credit-hour limit, timetable clashes and free seats; either all selected sections are saved or none are. Students can drop sections until the drop deadline and print their timetable. Student Affairs staff manage courses, sections and the registration period, and view enrollment reports and an audit log.
+Students browse the sections offered this semester (each section meets one day a week for a 2-hour lecture), select one section per course and register. Before anything is saved, the system checks the registration window, prerequisites, duplicates, the credit-hour limit, timetable clashes and free seats; either all selected sections are saved or none are. Students can drop sections until the drop deadline and print their timetable. Student Affairs staff manage courses, sections and the registration period, and view enrollment reports and an audit log.
 
 Built with Vite + React (JavaScript), react-router-dom and Supabase (login + PostgreSQL database).
 
@@ -46,14 +46,20 @@ To reset the demo data, run `supabase/2_seed.sql` and then `supabase/3_demo_user
 
 ## Demo steps (in this order)
 
-1. **Safaa** → Browse Courses → adds **CSC 2201-01 Data Structures** → Register → Check and register → *Prerequisites: Failed — CSC 2201 needs CSC 1200*. Nothing is saved.
-2. **Safaa** → Browse Courses → **MTH 1201-01** shows **Complete** (30 / 30) and its Add button is disabled.
-3. **Youssef** → adds **CSC 2301-02** and **INF 2101-01** → Check and register → *Timetable conflicts: Failed — INF 2101-01 clashes with CSC 2301-02*. On Browse he clicks **Replace** on **INF 2101-02** ("Replace INF 2101-01 with INF 2101-02?") → Check and register → all checks pass → registered. His timetable and the seat counts update.
+1. **Safaa** → Browse Courses → clicks **Select section** on **CSC 2201-01 Data Structures** → Register → Check and register → *Prerequisites: Failed — CSC 2201 needs CSC 1200*. Nothing is saved.
+2. **Safaa** → Browse Courses → **MTH 1201-01** shows **Complete** (30 / 30) and its Select section button is disabled.
+3. **Youssef** → selects **CSC 2301-02** and **INF 2101-01** (both Saturday 9:00 – 11:00 AM) → Check and register → *Timetable conflicts: Failed — INF 2101-01 clashes with CSC 2301-02 (Saturday 9:00 – 11:00 AM)*. On Browse he clicks **Replace** on **INF 2101-02** (Thursday 11:15 AM – 1:15 PM, no clash with his MTH 1201-02 on Thursday 9:00 – 11:00 AM) ("Replace INF 2101-01 with INF 2101-02?") → Check and register → all checks pass → registered. His timetable and the seat counts update.
 4. **Youssef** → My Courses → drops a course → the seat count goes down by one.
 5. **Raghad** → Registration Period → sets the demo date to **20 Jan 2027** → students now see *Registration: Closed* and Check and register fails at step 3.1.
 6. **Raghad** → Reports (bars, CSV export) and Audit Log (every step above).
 
-Section labels on Browse: **Available**, **Complete** (no seats left — taken ≥ capacity), **Missing prerequisite**, **Enrolled**, **In cart**, **Passed** (course already passed). A student can hold only one section per course.
+Section labels on Browse: **Available**, **Complete** (no seats left — taken ≥ capacity), **Missing prerequisite**, **Enrolled**, **Selected**, **Passed** (course already passed). A student can hold only one section per course.
+
+Timetable: a weekly calendar (Saturday to Thursday) on every screen size; tap or click a class to see its details.
+
+## Tests
+
+`npm test` runs the clash-rule tests in `src/lib/rules.test.js` (Vitest), including the Youssef scenario read straight from `supabase/2_seed.sql`.
 
 ## Traceability to the analysis
 
@@ -84,13 +90,14 @@ Data stores: **D1** Accounts & Academic Records (`profiles`), **D2** Course Offe
 ```
 src/
   main.jsx                 entry point
-  App.jsx                  routes, auth guard, shared state (profile, settings, enrollments, cart)
+  App.jsx                  routes, auth guard, shared state (profile, settings, enrollments, selected sections)
   styles.css               the only stylesheet
   lib/supabase.js          Supabase client
   lib/api.js               all database calls
   lib/rules.js             all registration rules (pure functions)
+  lib/rules.test.js        Vitest tests for the timetable-clash rules
   lib/format.js            time / date helpers
-  components/              Layout, Notice, ValidationChecklist, TimetableGrid
+  components/              Layout, Notice, Schedule, ValidationChecklist, TimetableGrid
   pages/                   one file per page (see the traceability table)
   data/team.js             team members and project facts
 supabase/                  SQL: schema + RLS, demo data, demo accounts

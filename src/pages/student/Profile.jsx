@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
-import { formatDays, formatLevel, formatTimeRange } from '../../lib/format.js'
+import { formatLevel } from '../../lib/format.js'
+import Schedule from '../../components/Schedule.jsx'
 import Notice from '../../components/Notice.jsx'
 
 export default function Profile() {
@@ -127,9 +128,7 @@ export default function Profile() {
                 <tr>
                   <th>Section</th>
                   <th>Course</th>
-                  <th>Days</th>
-                  <th>Time</th>
-                  <th>Room</th>
+                  <th>Schedule</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,11 +138,9 @@ export default function Profile() {
                       <strong>{e.section_id}</strong>
                     </td>
                     <td data-label="Course">{e.sections.courses.title}</td>
-                    <td data-label="Days">{formatDays(e.sections.days)}</td>
-                    <td data-label="Time" className="nowrap">
-                      {formatTimeRange(e.sections.start_time, e.sections.end_time)}
+                    <td data-label="Schedule">
+                      <Schedule section={e.sections} />
                     </td>
-                    <td data-label="Room">{e.sections.room}</td>
                   </tr>
                 ))}
               </tbody>

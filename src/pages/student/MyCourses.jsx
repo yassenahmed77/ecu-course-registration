@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
 import { canDrop } from '../../lib/rules.js'
-import { daysBetween, formatDate, formatDateTime, formatDays, formatTimeRange, getToday } from '../../lib/format.js'
+import { daysBetween, formatDate, formatDateTime, getToday } from '../../lib/format.js'
+import Schedule from '../../components/Schedule.jsx'
 import Notice from '../../components/Notice.jsx'
 
 export default function MyCourses() {
@@ -80,41 +81,37 @@ export default function MyCourses() {
               <thead>
                 <tr>
                   <th>Section</th>
-                  <th>Course</th>
                   <th className="num">Hours</th>
                   <th>Instructor</th>
-                  <th>Days</th>
-                  <th>Time</th>
-                  <th>Room</th>
+                  <th>Schedule</th>
                   <th className="actions-col"></th>
                 </tr>
               </thead>
               <tbody>
                 {enrolled.map((e) => (
                   <tr key={e.id}>
-                    <td data-label="Section" className="nowrap">
-                      <strong>{e.section_id}</strong>
+                    <td data-label="Section">
+                      <strong className="nowrap">{e.section_id}</strong>
+                      <div className="muted small">{e.sections.courses.title}</div>
                     </td>
-                    <td data-label="Course">{e.sections.courses.title}</td>
                     <td data-label="Credit hours" className="num">
                       {e.sections.courses.credit_hours}
                     </td>
                     <td data-label="Instructor">{e.sections.instructor}</td>
-                    <td data-label="Days">{formatDays(e.sections.days)}</td>
-                    <td data-label="Time" className="nowrap">
-                      {formatTimeRange(e.sections.start_time, e.sections.end_time)}
+                    <td data-label="Schedule">
+                      <Schedule section={e.sections} />
                     </td>
-                    <td data-label="Room">{e.sections.room}</td>
                     <td data-label="" className="actions-cell">
+                      {!drop.ok && <div className="hint">Drop deadline has passed</div>}
                       <button
                         type="button"
                         className="btn btn-small btn-danger"
                         disabled={!drop.ok || busy}
                         onClick={() => setConfirming(e)}
+                        aria-label={`Drop ${e.section_id}`}
                       >
                         Drop
                       </button>
-                      {!drop.ok && <div className="hint">Drop deadline has passed</div>}
                     </td>
                   </tr>
                 ))}

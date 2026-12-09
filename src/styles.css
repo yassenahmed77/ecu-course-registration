@@ -943,13 +943,12 @@ legend {
 .course-card .table {
   table-layout: fixed;
 }
-.course-card .table th:nth-child(1) { width: 14%; } /* section */
-.course-card .table th:nth-child(2) { width: 18%; } /* instructor */
-.course-card .table th:nth-child(3) { width: 19%; } /* schedule */
-.course-card .table th:nth-child(4) { width: 9%; }  /* room */
-.course-card .table th:nth-child(5) { width: 9%; }  /* seats */
-.course-card .table th:nth-child(6) { width: 14%; } /* status */
-.course-card .table th:nth-child(7) { width: 17%; } /* action */
+.course-card .table th:nth-child(1) { width: 13%; } /* section */
+.course-card .table th:nth-child(2) { width: 16%; } /* instructor */
+.course-card .table th:nth-child(3) { width: 26%; } /* schedule: day · time · room */
+.course-card .table th:nth-child(4) { width: 8%; }  /* seats */
+.course-card .table th:nth-child(5) { width: 18%; } /* status */
+.course-card .table th:nth-child(6) { width: 19%; } /* action: always the last column */
 .course-card .actions-cell {
   white-space: normal;
 }
@@ -1044,46 +1043,98 @@ legend {
   align-items: start;
 }
 
-/* ---------- Timetable ---------- */
+/* ---------- Schedule text: "Saturday · 9:00 – 11:00 AM · B-205" ---------- */
+.day-short {
+  display: none;
+}
+.schedule .sep {
+  color: var(--muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Timetable (calendar grid on every screen size) ---------- */
+.tt-grid {
+  overflow-x: auto; /* only ever scrolls inside its own box, never the page */
+}
 .tt-grid table {
   width: 100%;
+  min-width: 300px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
   font-size: 13px;
 }
-.tt-grid th {
+.tt-grid thead th {
   font-size: 12px;
   font-weight: 500;
   color: var(--muted);
   text-align: left;
   padding: 0 6px 8px;
 }
-.tt-grid td {
+.tt-grid td,
+.tt-grid tbody th {
   border-top: 1px solid var(--border);
   padding: 6px;
   vertical-align: top;
 }
-.tt-grid td + td {
+.tt-grid td {
   border-left: 1px solid #f1f1f3;
 }
 .tt-time-head {
-  width: 72px;
+  width: 76px;
+}
+.tt-grid .tt-time,
+.tt-time-head {
+  position: sticky; /* the time column stays put if the grid ever scrolls */
+  left: 0;
+  z-index: 1;
+  background: var(--card);
 }
 .tt-time {
   font-size: 12px;
+  font-weight: 400;
   color: var(--muted);
+  text-align: left;
   white-space: nowrap;
 }
 
 .tt-block {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  text-align: left;
+  font: inherit;
   border-radius: 6px;
   padding: 6px 8px;
-  margin-bottom: 4px;
+  margin: 0 0 4px;
   border: 1px solid transparent;
   color: #18181b;
   line-height: 1.35;
   overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: box-shadow var(--ease);
+}
+.tt-block:last-child {
+  margin-bottom: 0;
+}
+.tt-block:hover,
+.tt-active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.tt-block:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tt-block > span {
+  display: block;
 }
 .tt-code {
   font-weight: 600;
@@ -1093,12 +1144,13 @@ legend {
   font-weight: 400;
   color: #3f3f46;
 }
-.tt-meta {
+.tt-meta,
+.tt-room {
   font-size: 12px;
   color: #3f3f46;
 }
 .tt-tags {
-  display: flex;
+  display: flex !important;
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
@@ -1131,25 +1183,44 @@ legend {
 .tt-clash {
   border: 2px solid var(--red);
 }
+.tt-cart.tt-clash {
+  border-style: dashed; /* selected (dashed) and clashing (red) */
+}
 
-.tt-list {
-  display: none;
+/* details of the tapped / hovered class */
+.tt-details {
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: #fcfcfd;
+  padding: 12px 14px;
+  min-height: 58px;
 }
-.tt-day {
-  margin-bottom: 16px;
-}
-.tt-day:last-child {
-  margin-bottom: 0;
-}
-.tt-day-name {
+.tt-details-hint {
+  margin: 6px 0;
   font-size: 13px;
-  font-weight: 600;
   color: var(--muted);
-  margin-bottom: 6px;
 }
-.tt-list .tt-block {
-  padding: 10px 12px;
-  margin-bottom: 6px;
+.tt-details-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.tt-details-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  font-size: 13px;
+}
+.tt-details-list dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tt-details-list dd {
+  margin: 0;
 }
 
 .tt-total {
@@ -1339,12 +1410,65 @@ legend {
     gap: 2px;
   }
 
-  /* timetable: list grouped by day */
-  .tt-grid {
+  /* short day names on phones: "Sat · 9:00 – 11:00 AM · B-205" */
+  .day-long {
     display: none;
   }
-  .tt-list {
-    display: block;
+  .day-short {
+    display: inline;
+  }
+
+  /* timetable: the same calendar grid, compact (6 day columns fit at 360px) */
+  .tt-card {
+    padding: 16px 10px;
+  }
+  .tt-card > h2,
+  .tt-card .legend-row {
+    padding: 0 6px;
+  }
+  .tt-time-head {
+    width: 34px;
+  }
+  .tt-grid thead th {
+    padding: 0 2px 6px;
+    text-align: center;
+  }
+  .tt-grid td,
+  .tt-grid tbody th {
+    padding: 3px 2px;
+  }
+  .tt-grid .tt-time {
+    font-size: 11px;
+    padding-left: 0;
+  }
+  .tt-block {
+    min-height: 52px;
+    padding: 4px 3px;
+    border-radius: 5px;
+    text-align: center;
+    line-height: 1.2;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .tt-code {
+    font-size: 11px;
+  }
+  .tt-sec,
+  .tt-wide-only {
+    display: none !important;
+  }
+  .tt-room {
+    font-size: 10px;
+    margin-top: 2px;
+  }
+  .tt-details-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tt-card .tt-total,
+  .tt-card .tt-details,
+  .tt-card > .empty {
+    margin-left: 6px;
+    margin-right: 6px;
   }
 
   .stats {
@@ -1426,7 +1550,8 @@ legend {
     width: 100%;
   }
   /* no button in this row: hide the empty cell and its separator line */
-  .table-stack .actions-cell:empty {
+  .table-stack .actions-cell:empty,
+  .table-stack tbody tr td.actions-cell:empty {
     display: none;
   }
   .table-stack td:has(+ .actions-cell:empty) {
@@ -1539,9 +1664,12 @@ legend {
     padding: 0;
   }
   .tt-grid {
-    display: block !important;
+    overflow: visible;
   }
-  .tt-list {
+  .tt-block {
+    box-shadow: none !important;
+  }
+  .tt-details {
     display: none !important;
   }
 }

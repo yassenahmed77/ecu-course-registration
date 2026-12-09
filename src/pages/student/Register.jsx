@@ -4,7 +4,8 @@ import { Link } from 'react-router-dom'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
 import { sectionsOverlap, validateRegistration } from '../../lib/rules.js'
-import { formatDays, formatTimeRange, getToday } from '../../lib/format.js'
+import { getToday } from '../../lib/format.js'
+import Schedule from '../../components/Schedule.jsx'
 import Notice from '../../components/Notice.jsx'
 import ValidationChecklist from '../../components/ValidationChecklist.jsx'
 import TimetableGrid from '../../components/TimetableGrid.jsx'
@@ -61,6 +62,7 @@ export default function Register() {
     ...cartSections.map((s) => ({ section: s, kind: 'cart' })),
   ].map((item, i, all) => ({
     ...item,
+    title: coursesByCode[item.section.course_code]?.title,
     clash: all.some((other, j) => j !== i && sectionsOverlap(item.section, other.section)),
   }))
 
@@ -149,7 +151,7 @@ export default function Register() {
     <div>
       <div className="page-header">
         <h1>Register Courses</h1>
-        <p>Review your cart, then check and register. All sections are saved together or none are.</p>
+        <p>Review your selected sections, then check and register. All sections are saved together or none are.</p>
       </div>
 
       {error && <Notice type="error">{error}</Notice>}
@@ -170,12 +172,12 @@ export default function Register() {
 
       <div className="register-layout">
         <section className="card register-cart">
-          <h2>Registration cart</h2>
+          <h2>Selected sections</h2>
           {!loaded ? (
-            <p className="loading">Loading cart…</p>
+            <p className="loading">Loading…</p>
           ) : cartSections.length === 0 ? (
             <div className="empty">
-              <p>Your cart is empty.</p>
+              <p>You haven't selected any sections yet — browse courses and click Select section.</p>
               <Link to="/student/browse" className="btn btn-secondary">
                 Browse courses
               </Link>
@@ -187,7 +189,7 @@ export default function Register() {
                   <tr>
                     <th>Section</th>
                     <th className="num">Hours</th>
-                    <th>Days / time</th>
+                    <th>Schedule</th>
                     <th className="actions-col"></th>
                   </tr>
                 </thead>
@@ -201,8 +203,8 @@ export default function Register() {
                       <td data-label="Credit hours" className="num">
                         {coursesByCode[s.course_code]?.credit_hours}
                       </td>
-                      <td data-label="Days / time">
-                        {formatDays(s.days)} · <span className="nowrap">{formatTimeRange(s.start_time, s.end_time)}</span>
+                      <td data-label="Schedule">
+                        <Schedule section={s} />
                       </td>
                       <td data-label="" className="actions-cell">
                         <button
@@ -210,6 +212,7 @@ export default function Register() {
                           className="btn btn-small btn-secondary"
                           disabled={busy}
                           onClick={() => handleRemove(s.id)}
+                          aria-label={`Remove ${s.id}`}
                         >
                           Remove
                         </button>
@@ -223,7 +226,7 @@ export default function Register() {
 
           <div className="credit-sum">
             <span>
-              Current: {enrolledCredits} h + Cart: {cartCredits} h
+              Registered: {enrolledCredits} h + Selected: {cartCredits} h
             </span>
             <strong className={total > profile.credit_limit ? 'error-text' : ''}>
               = {total} / {profile.credit_limit} credit hours
@@ -247,14 +250,14 @@ export default function Register() {
           </section>
         )}
 
-        <section className="card register-preview">
+        <section className="card register-preview tt-card">
           <h2>Timetable preview</h2>
           <div className="legend-row">
             <span>
               <span className="legend legend-enrolled" /> Registered (colour = course)
             </span>
             <span>
-              <span className="legend legend-cart" /> In cart
+              <span className="legend legend-cart" /> Selected (not registered yet)
             </span>
             <span>
               <span className="legend legend-clash" /> Clash

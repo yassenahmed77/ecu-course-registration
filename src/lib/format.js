@@ -20,9 +20,31 @@ export function formatTime(t) {
   return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
 }
 
-// "09:00:00", "10:30:00" -> "9:00 AM – 10:30 AM"
+// "Sat" -> "Saturday"
+export const DAY_NAMES = {
+  Sat: 'Saturday',
+  Sun: 'Sunday',
+  Mon: 'Monday',
+  Tue: 'Tuesday',
+  Wed: 'Wednesday',
+  Thu: 'Thursday',
+}
+
+// "09:00:00", "11:00:00" -> "9:00 – 11:00 AM"   (same half of the day: suffix once)
+// "11:15:00", "13:15:00" -> "11:15 AM – 1:15 PM"
 export function formatTimeRange(start, end) {
-  return `${formatTime(start)} – ${formatTime(end)}`
+  const a = formatTime(start)
+  const b = formatTime(end)
+  if (!a || !b) return a || b
+  if (a.slice(-2) === b.slice(-2)) return `${a.slice(0, -3)} – ${b}`
+  return `${a} – ${b}`
+}
+
+// ['Sat'] -> "Saturday"; ['Sat', 'Mon'] -> "Saturday, Monday" (old two-day sections)
+export function formatDaysLong(days) {
+  return sortDays(days)
+    .map((d) => DAY_NAMES[d] || d)
+    .join(', ')
 }
 
 // ['Mon', 'Sat'] -> "Sat, Mon" (always in the Sat → Thu order)

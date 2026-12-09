@@ -4,7 +4,7 @@
 //
 // Times are 'HH:MM:SS' strings, so they can be compared directly as strings
 // ('09:00:00' < '10:30:00' is true).
-import { formatDate, formatDays, formatTime, sortDays } from './format.js'
+import { formatDate, formatDays, formatDaysLong, formatTimeRange, sortDays } from './format.js'
 
 // ---------- 3.1 Registration window ----------
 export function checkRegistrationWindow(period, today) {
@@ -57,9 +57,9 @@ export function checkDuplicates(student, cartSections, enrolledSections) {
       problems.push(`You already have a section of ${s.course_code} (${enrolled.id})`)
     }
     if (seenIds.includes(s.id)) {
-      problems.push(`${s.id} is in the cart twice`)
+      problems.push(`${s.id} is selected twice`)
     } else if (seenCourses.includes(s.course_code)) {
-      problems.push(`Cart has two sections of ${s.course_code}`)
+      problems.push(`You selected two sections of ${s.course_code}`)
     }
     seenIds.push(s.id)
     seenCourses.push(s.course_code)
@@ -94,11 +94,12 @@ export function sectionsOverlap(a, b) {
   return shareDay && a.start_time < b.end_time && b.start_time < a.end_time
 }
 
-// "Sat, Mon 9:00 AM" — the shared days and the time the clash starts
-function clashWhen(a, b) {
+// "Saturday 9:00 – 11:00 AM" — the shared day(s) and the time both sections are in class
+export function clashWhen(a, b) {
   const days = sortDays(a.days.filter((d) => b.days.includes(d)))
   const start = a.start_time > b.start_time ? a.start_time : b.start_time
-  return `${formatDays(days)} ${formatTime(start)}`
+  const end = a.end_time < b.end_time ? a.end_time : b.end_time
+  return `${formatDaysLong(days)} ${formatTimeRange(start, end)}`
 }
 
 export function checkTimetableConflicts(cartSections, enrolledSections) {
@@ -107,7 +108,7 @@ export function checkTimetableConflicts(cartSections, enrolledSections) {
   for (const c of cartSections) {
     for (const e of enrolledSections) {
       if (c.id !== e.id && sectionsOverlap(c, e)) {
-        problems.push(`${c.id} clashes with your current section ${e.id} (${clashWhen(c, e)})`)
+        problems.push(`${c.id} clashes with your registered section ${e.id} (${clashWhen(c, e)})`)
       }
     }
   }
@@ -173,7 +174,7 @@ export function validateRegistration({ student, period, today, cartSections, enr
 
 // ---------- What the Browse page shows for one section ----------
 // Returns:
-//   label:  'Passed' | 'Enrolled' | 'In cart' | 'Missing prerequisite' | 'Complete' | 'Available'
+//   label:  'Passed' | 'Enrolled' | 'Selected' | 'Missing prerequisite' | 'Complete' | 'Available'
 //   action: 'add' | 'replace' | 'remove' | null   (which button to show)
 //   note:   why the button is disabled, or '' if it is not
 //   replaces: id of the cart section that 'replace' swaps out
@@ -189,7 +190,7 @@ export function sectionStatus({ student, course, section, seat, enrolledSections
 
   if (passed) return { label: 'Passed', action: null, note: 'You already passed this course' }
   if (enrolledSame) return { label: 'Enrolled', action: null, note: '' }
-  if (inCart) return { label: 'In cart', action: 'remove', note: '' }
+  if (inCart) return { label: 'Selected', action: 'remove', note: '' }
 
   const label = !prereqsMet ? 'Missing prerequisite' : full ? 'Complete' : 'Available'
   if (enrolledOther) return { label, action: 'add', note: 'You already have a section of this course' }
@@ -236,7 +237,7 @@ export function validateSection(section, otherSections, taken, isNew) {
   if (!section.id.split('-').pop()) errors.push('Section number is required')
   if (!section.instructor.trim()) errors.push('Instructor is required')
   if (!section.room.trim()) errors.push('Room is required')
-  if (section.days.length === 0) errors.push('Choose at least one day')
+  if (section.days.length === 0) errors.push('Choose a day')
   if (!section.start_time || !section.end_time) errors.push('Start and end time are required')
   else if (!(section.start_time < section.end_time)) errors.push('Start time must be before end time')
   if (!(Number(section.capacity) >= 1)) errors.push('Capacity must be at least 1')
@@ -251,7 +252,7 @@ export function validateSection(section, otherSections, taken, isNew) {
       if (other.id === section.id || other.status === 'inactive') continue
       if (other.room.trim().toLowerCase() === section.room.trim().toLowerCase() && sectionsOverlap(section, other)) {
         const days = sortDays(section.days.filter((d) => other.days.includes(d)))
-        errors.push(`Room ${section.room.trim()} is already used by ${other.id} on ${formatDays(days)} at that time`)
+        errors.push(`Room ${section.room.trim()} is already used by ${other.id} on ${formatDaysLong(days)} at that time`)
       }
     }
   }

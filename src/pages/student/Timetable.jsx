@@ -27,7 +27,7 @@ export default function Timetable() {
         )}
       </div>
 
-      <section className="card">
+      <section className="card tt-card">
         {enrolled.length === 0 ? (
           <div className="empty">
             <p>You are not registered in any course yet.</p>

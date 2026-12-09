@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../App.jsx'
 import * as api from '../../lib/api.js'
 import { validateCourse, validateSection } from '../../lib/rules.js'
-import { DAYS, formatDays, formatTimeRange, normalizeTime } from '../../lib/format.js'
+import { DAYS, DAY_NAMES, normalizeTime, sortDays } from '../../lib/format.js'
+import Schedule from '../../components/Schedule.jsx'
 import Notice from '../../components/Notice.jsx'
 
 const EMPTY_COURSE = { code: '', title: '', credit_hours: 3, prerequisites: [], description: '' }
@@ -11,7 +12,7 @@ const EMPTY_SECTION = {
   course_code: '',
   number: '',
   instructor: '',
-  days: [],
+  day: '', // one meeting day per week; saved as days: ['Sat']
   start_time: '',
   end_time: '',
   room: '',
@@ -134,6 +135,8 @@ export default function Courses() {
       setSectionForm({
         ...section,
         number: section.id.split('-').pop(),
+        // an older section may have several days: the form shows the first one
+        day: sortDays(section.days)[0] || '',
         start_time: section.start_time.slice(0, 5),
         end_time: section.end_time.slice(0, 5),
       })
@@ -141,11 +144,6 @@ export default function Courses() {
       setEditingSection(null)
       setSectionForm({ ...EMPTY_SECTION, course_code: courses[0] ? courses[0].code : '' })
     }
-  }
-
-  function toggleSectionDay(day) {
-    const list = sectionForm.days
-    setSectionForm({ ...sectionForm, days: list.includes(day) ? list.filter((d) => d !== day) : [...list, day] })
   }
 
   async function handleSaveSection(event) {
@@ -157,7 +155,7 @@ export default function Courses() {
       course_code: f.course_code,
       semester,
       instructor: f.instructor.trim(),
-      days: DAYS.filter((d) => f.days.includes(d)),
+      days: f.day ? [f.day] : [], // the column stays text[]: a one-element array
       start_time: normalizeTime(f.start_time),
       end_time: normalizeTime(f.end_time),
       room: f.room.trim(),
@@ -331,6 +329,17 @@ export default function Courses() {
               <input id="s-room" value={sectionForm.room} onChange={(e) => setSectionForm({ ...sectionForm, room: e.target.value })} />
             </div>
             <div className="field">
+              <label htmlFor="s-day">Day</label>
+              <select id="s-day" value={sectionForm.day} onChange={(e) => setSectionForm({ ...sectionForm, day: e.target.value })}>
+                <option value="">Choose a day</option>
+                {DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {DAY_NAMES[d]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
               <label htmlFor="s-start">Start time</label>
               <input
                 id="s-start"
@@ -372,17 +381,6 @@ export default function Courses() {
               </select>
             </div>
           </div>
-          <fieldset>
-            <legend>Days</legend>
-            <div className="check-list">
-              {DAYS.map((d) => (
-                <label key={d} className="check">
-                  <input type="checkbox" checked={sectionForm.days.includes(d)} onChange={() => toggleSectionDay(d)} />
-                  {d}
-                </label>
-              ))}
-            </div>
-          </fieldset>
           <div className="button-row">
             <button type="submit" className="btn" disabled={busy}>
               {busy ? 'Saving…' : 'Save section'}
@@ -462,9 +460,7 @@ export default function Courses() {
                 <tr>
                   <th>ID</th>
                   <th>Instructor</th>
-                  <th>Days</th>
-                  <th>Time</th>
-                  <th>Room</th>
+                  <th>Schedule</th>
                   <th className="num">Taken / cap.</th>
                   <th>Status</th>
                   <th className="actions-col"></th>
@@ -478,11 +474,9 @@ export default function Courses() {
                       <div className="muted small">{courses.find((c) => c.code === s.course_code)?.title}</div>
                     </td>
                     <td data-label="Instructor">{s.instructor}</td>
-                    <td data-label="Days">{formatDays(s.days)}</td>
-                    <td data-label="Time" className="nowrap">
-                      {formatTimeRange(s.start_time, s.end_time)}
+                    <td data-label="Schedule">
+                      <Schedule section={s} />
                     </td>
-                    <td data-label="Room">{s.room}</td>
                     <td data-label="Taken / capacity" className="num">
                       {takenIn(s.id)} / {s.capacity}
                     </td>
