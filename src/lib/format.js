@@ -1,0 +1,74 @@
+// Small helpers for showing times, days and dates. No React, no Supabase.
+
+// Days of the week used everywhere in the system, in this order.
+export const DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu']
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+// "09:00" or "09:00:00" -> "09:00:00" (the database stores times with seconds)
+export function normalizeTime(t) {
+  if (!t) return ''
+  return t.length === 5 ? t + ':00' : t
+}
+
+// "09:00:00" -> "9:00 AM", "14:15:00" -> "2:15 PM"
+export function formatTime(t) {
+  if (!t) return ''
+  const [h, m] = t.split(':').map(Number)
+  const suffix = h >= 12 ? 'PM' : 'AM'
+  const hour12 = h % 12 === 0 ? 12 : h % 12
+  return `${hour12}:${String(m).padStart(2, '0')} ${suffix}`
+}
+
+// "09:00:00", "10:30:00" -> "9:00 AM – 10:30 AM"
+export function formatTimeRange(start, end) {
+  return `${formatTime(start)} – ${formatTime(end)}`
+}
+
+// ['Mon', 'Sat'] -> "Sat, Mon" (always in the Sat → Thu order)
+export function formatDays(days) {
+  return sortDays(days).join(', ')
+}
+
+export function sortDays(days) {
+  return [...(days || [])].sort((a, b) => DAYS.indexOf(a) - DAYS.indexOf(b))
+}
+
+// "2027-01-15" -> "15 Jan 2027"
+export function formatDate(iso) {
+  if (!iso) return ''
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return `${d} ${MONTHS[m - 1]} ${y}`
+}
+
+// A full timestamp -> "5 Jan 2027, 10:32" in the user's local time
+export function formatDateTime(ts) {
+  if (!ts) return ''
+  const d = new Date(ts)
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mm = String(d.getMinutes()).padStart(2, '0')
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`
+}
+
+// The real date today as "YYYY-MM-DD" (local time, not UTC)
+export function realToday() {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  return `${d.getFullYear()}-${mm}-${dd}`
+}
+
+// "Today" in the app = the demo date set by staff, otherwise the real date.
+// Every page uses this one helper so staff can move time during the presentation.
+export function getToday(settings) {
+  return (settings && settings.demo_today) || realToday()
+}
+
+// Whole days from date a to date b (both "YYYY-MM-DD"); negative if b is before a
+export function daysBetween(a, b) {
+  const toUtc = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number)
+    return Date.UTC(y, m - 1, d)
+  }
+  return Math.round((toUtc(b) - toUtc(a)) / 86400000)
+}
